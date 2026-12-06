@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class WorkSubmission extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'submission_code',
+        'task_id',
+        'staff_id',
+        'file_name',
+        'file_path',
+        'work_link',
+        'upload_date',
+        'review_status',
+        'client_status',
+        'client_feedback',
+        'comments',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'upload_date' => 'date',
+        ];
+    }
+
+    public function task()
+    {
+        return $this->belongsTo(Task::class, 'task_id');
+    }
+
+    public function staff()
+    {
+        return $this->belongsTo(Staff::class, 'staff_id');
+    }
+}
