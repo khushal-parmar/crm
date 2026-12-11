@@ -28,6 +28,7 @@ class Staff extends Authenticatable
         'bond_status',
         'bond_signature',
         'bond_signed_at',
+        'monthly_salary',
     ];
 
     protected $hidden = [
@@ -59,4 +60,8 @@ class Staff extends Authenticatable
     {
         return $this->hasMany(StaffDocument::class, 'staff_id');
     }
+    public function workLogs()
+{
+    return $this->hasMany(StaffWorkLog::class, 'staff_id');
+}
 }

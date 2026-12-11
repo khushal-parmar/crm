@@ -32,6 +32,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'monthly_salary',
     ];
 
     /**
@@ -46,4 +47,8 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+    public function workLogs()
+{
+    return $this->hasMany(StaffWorkLog::class, 'staff_id');
+}
 }

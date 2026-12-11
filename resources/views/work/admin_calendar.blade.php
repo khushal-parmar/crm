@@ -1,0 +1,266 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="space-y-6">
+    <!-- Header & Staff / Month Selector -->
+    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Staff Work Logs &amp; Salary Ledger</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Review submitted daily work, manage attendance, and calculate monthly payouts</p>
+            </div>
+        </div>
+
+        <form method="GET" action="{{ route('work.admin') }}" class="flex flex-wrap items-center gap-2.5">
+            <select name="staff_id" onchange="this.form.submit()" class="px-3.5 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-indigo-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                @foreach($staffList as $member)
+                    <option value="{{ $member->id }}" {{ $staff->id == $member->id ? 'selected' : '' }}>
+                        {{ $member->staff_code }} - {{ $member->name }}
+                    </option>
+                @endforeach
+            </select>
+
+            <select name="month" class="px-3.5 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold bg-white">
+                @for($m = 1; $m <= 12; $m++)
+                    <option value="{{ $m }}" {{ $month == $m ? 'selected' : '' }}>
+                        {{ \Carbon\Carbon::create()->month($m)->format('F') }}
+                    </option>
+                @endfor
+            </select>
+
+            <select name="year" class="px-3.5 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold bg-white">
+                @for($y = now()->year - 2; $y <= now()->year + 1; $y++)
+                    <option value="{{ $y }}" {{ $year == $y ? 'selected' : '' }}>{{ $y }}</option>
+                @endfor
+            </select>
+
+            <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl transition">
+                Load
+            </button>
+        </form>
+    </div>
+
+    <!-- Quick Monthly Salary Setter Bar -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <p class="text-sm font-extrabold text-slate-900">{{ $staff->name }} <span class="text-xs font-semibold text-slate-400">({{ $staff->designation }})</span></p>
+            <p class="text-xs text-slate-500 mt-0.5">Click any date box in the calendar below to Add, Edit, or Delete work &amp; attendance.</p>
+        </div>
+
+        <form method="POST" action="{{ route('work.admin.salary', $staff) }}" class="flex items-center gap-2">
+            @csrf
+            @method('PATCH')
+            <label class="text-xs font-bold text-slate-600 whitespace-nowrap">Monthly Salary (₹):</label>
+            <input type="number" step="0.01" name="monthly_salary" value="{{ $monthlySalary }}" required class="w-32 px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 bg-slate-50/60 focus:bg-white">
+            <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition whitespace-nowrap">
+                Update Salary
+            </button>
+        </form>
+    </div>
+
+    <!-- Admin Interactive Calendar Grid -->
+    <div class="bg-white rounded-2xl shadow-2xs border border-slate-200/80 overflow-hidden">
+        <div class="overflow-x-auto">
+            <div class="min-w-[780px]">
+                <div class="grid grid-cols-7 bg-slate-50/90 border-b border-slate-200/80 text-center text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <div class="py-3 text-indigo-600">Sun (Holiday)</div>
+                    <div class="py-3">Mon</div>
+                    <div class="py-3">Tue</div>
+                    <div class="py-3">Wed</div>
+                    <div class="py-3">Thu</div>
+                    <div class="py-3">Fri</div>
+                    <div class="py-3">Sat</div>
+                </div>
+
+                <div class="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                    @for($empty = 0; $empty < $firstDayOfWeek; $empty++)
+                        <div class="min-h-[122px] bg-slate-50/40 p-2.5"></div>
+                    @endfor
+
+                    @foreach($calendarDays as $day)
+                        @php
+                            $boxBg = 'bg-white hover:bg-slate-50';
+                            $badgeClass = 'bg-slate-100 text-slate-600';
+                            if ($day['status'] === 'Present') {
+                                $boxBg = 'bg-emerald-50/45 hover:bg-emerald-50/80';
+                                $badgeClass = 'bg-emerald-100 text-emerald-800';
+                            } elseif ($day['status'] === 'Absent') {
+                                $boxBg = 'bg-rose-50/50 hover:bg-rose-50/80';
+                                $badgeClass = 'bg-rose-100 text-rose-800';
+                            } elseif ($day['status'] === 'Holiday') {
+                                $boxBg = 'bg-indigo-50/40 hover:bg-indigo-50/70';
+                                $badgeClass = 'bg-indigo-100 text-indigo-700';
+                            } elseif ($day['status'] === 'Half Day') {
+                                $boxBg = 'bg-amber-50/50 hover:bg-amber-50/80';
+                                $badgeClass = 'bg-amber-100 text-amber-800';
+                            }
+                        @endphp
+
+                        <div onclick="openAdminModal(
+                                '{{ $day['date_str'] }}',
+                                '{{ $day['date']->format('d-M-Y') }}',
+                                '{{ $day['log']->status ?? ($day['is_sunday'] ? 'Holiday' : 'Present') }}',
+                                `{{ addslashes($day['log']->work_description ?? '') }}`,
+                                `{{ addslashes($day['log']->work_link ?? '') }}`,
+                                `{{ addslashes($day['log']->admin_remark ?? '') }}`,
+                                '{{ $day['log'] ? route('work.admin.destroy', $day['log']) : '' }}'
+                             )"
+                             class="min-h-[122px] p-2.5 flex flex-col justify-between cursor-pointer transition {{ $boxBg }}">
+                            <div class="flex items-center justify-between">
+                                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold {{ $day['is_today'] ? 'bg-indigo-600 text-white' : 'text-slate-800' }}">
+                                    {{ $day['day_num'] }}
+                                </span>
+                                <span class="text-[11px] font-extrabold {{ $day['status'] === 'Absent' ? 'text-rose-600 line-through' : 'text-slate-700' }}">
+                                    ₹{{ number_format($day['per_day_salary'], 0) }}
+                                </span>
+                            </div>
+
+                            <div class="my-1.5">
+                                @if($day['log'] && $day['log']->work_description)
+                                    <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug font-medium">
+                                        {{ $day['log']->work_description }}
+                                    </p>
+                                @elseif($day['is_sunday'])
+                                    <p class="text-[11px] text-indigo-500 font-medium">Sunday Paid Holiday</p>
+                                @else
+                                    <p class="text-[11px] text-slate-400">Click to add/edit</p>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold {{ $badgeClass }}">
+                                    {{ $day['status'] }}
+                                </span>
+                                <span class="text-[10px] font-bold text-indigo-600">Edit</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Salary Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Monthly Salary</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1.5">₹{{ number_format($monthlySalary, 2) }}</p>
+            <p class="text-xs text-slate-500 mt-1">Rate: <strong>₹{{ number_format($perDaySalary, 2) }}</strong> / day</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Working Breakdown</p>
+            <p class="text-2xl font-extrabold text-indigo-600 mt-1.5">{{ $presentCount }} Present <span class="text-sm font-bold text-slate-400">+ {{ $holidayCount }} Hol</span></p>
+            <p class="text-xs text-slate-500 mt-1">Absent: <strong class="text-rose-600">{{ $absentCount }}</strong> &bull; Half Day: <strong>{{ $halfDayCount }}</strong></p>
+        </div>
+
+        <div class="bg-rose-50/70 p-5 rounded-2xl border border-rose-200/80 shadow-2xs">
+            <p class="text-xs font-bold uppercase tracking-wider text-rose-600">Salary Cut (Deducted)</p>
+            <p class="text-2xl font-extrabold text-rose-700 mt-1.5">- ₹{{ number_format($cutSalary, 2) }}</p>
+            <p class="text-xs text-rose-600/80 mt-1">Cut for {{ $absentCount }} absent day(s)</p>
+        </div>
+
+        <div class="bg-emerald-50/80 p-5 rounded-2xl border border-emerald-200/80 shadow-2xs">
+            <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">Net Payable to Staff</p>
+            <p class="text-2xl font-extrabold text-emerald-700 mt-1.5">₹{{ number_format($payableSalary, 2) }}</p>
+            <p class="text-xs text-emerald-700/80 mt-1">Final payout amount for {{ $startOfMonth->format('M Y') }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Add / Edit / Delete Work Modal -->
+<div id="adminWorkModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Manage Work &amp; Attendance ({{ $staff->name }})</h3>
+                <p class="text-xs text-slate-500">Date: <strong id="adminDateLabel" class="text-indigo-600"></strong></p>
+            </div>
+            <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">&times;</button>
+        </div>
+
+        <form method="POST" action="{{ route('work.admin.save') }}" class="p-5 space-y-4">
+            @csrf
+            <input type="hidden" name="staff_id" value="{{ $staff->id }}">
+            <input type="hidden" name="work_date" id="adminWorkDate">
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Attendance Status</label>
+                <select name="status" id="adminStatus" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold bg-slate-50/50">
+                    <option value="Present">Present (Full Day Paid)</option>
+                    <option value="Absent">Absent (Full Day Salary Cut)</option>
+                    <option value="Holiday">Holiday (Paid Off - No Cut)</option>
+                    <option value="Half Day">Half Day (50% Salary Cut)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Submitted Work Details</label>
+                <textarea name="work_description" id="adminWorkDesc" rows="3" placeholder="Staff work summary or admin entry..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work Link (if any)</label>
+                <input type="text" name="work_link" id="adminWorkLink" placeholder="https://..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Remark</label>
+                <input type="text" name="admin_remark" id="adminRemark" placeholder="Optional note..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+            </div>
+
+            <div class="pt-2 flex items-center justify-between gap-2">
+                <div id="adminDeleteWrapper"></div>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="closeAdminModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold">
+                        Save Entry
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <form id="adminDeleteForm" method="POST" class="hidden">
+            @csrf
+            @method('DELETE')
+        </form>
+    </div>
+</div>
+
+<script>
+function openAdminModal(dateStr, dateLabel, status, desc, link, remark, deleteUrl) {
+    document.getElementById('adminWorkDate').value = dateStr;
+    document.getElementById('adminDateLabel').innerText = dateLabel;
+    document.getElementById('adminStatus').value = status || 'Present';
+    document.getElementById('adminWorkDesc').value = desc || '';
+    document.getElementById('adminWorkLink').value = link || '';
+    document.getElementById('adminRemark').value = remark || '';
+
+    const delWrap = document.getElementById('adminDeleteWrapper');
+    if (deleteUrl) {
+        delWrap.innerHTML = `<button type="button" onclick="deleteWorkEntry('${deleteUrl}')" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">Delete Entry</button>`;
+    } else {
+        delWrap.innerHTML = '';
+    }
+
+    document.getElementById('adminWorkModal').classList.remove('hidden');
+}
+function closeAdminModal() {
+    document.getElementById('adminWorkModal').classList.add('hidden');
+}
+function deleteWorkEntry(url) {
+    if (confirm('Delete this work log entry?')) {
+        const form = document.getElementById('adminDeleteForm');
+        form.action = url;
+        form.submit();
+    }
+}
+</script>
+@endsection

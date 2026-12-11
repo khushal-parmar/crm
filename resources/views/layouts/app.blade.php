@@ -68,7 +68,7 @@
             </a>
 
             @if(in_array($user->role, ['Admin', 'Manager']))
-                <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Clients & Billing</div>
+                <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Clients &amp; Billing</div>
 
                 <a href="{{ route('clients.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('clients.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                     <svg class="w-[18px] h-[18px] {{ request()->routeIs('clients.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -88,7 +88,7 @@
                     <svg class="w-[18px] h-[18px] {{ request()->routeIs('invoices.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    <span>Invoices & Billing</span>
+                    <span>Invoices &amp; Billing</span>
                 </a>
 
                 <a href="{{ route('payments.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('payments.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -99,14 +99,23 @@
                 </a>
             @endif
 
-            @if($user->role === 'Admin')
+            @if(in_array($user->role, ['Admin', 'Manager']))
                 <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Organization</div>
 
+                <a href="{{ route('work.admin') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('work.admin*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                    <svg class="w-[18px] h-[18px] {{ request()->routeIs('work.admin*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Work &amp; Salary Logs</span>
+                </a>
+            @endif
+
+            @if($user->role === 'Admin')
                 <a href="{{ route('staff.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('staff.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                     <svg class="w-[18px] h-[18px] {{ request()->routeIs('staff.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
                     </svg>
-                    <span>Staff & Onboarding</span>
+                    <span>Staff &amp; Onboarding</span>
                 </a>
 
                 <a href="{{ route('departments.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('departments.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -126,6 +135,13 @@
 
             <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Workspace</div>
 
+            <a href="{{ route('work.staff') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('work.staff') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                <svg class="w-[18px] h-[18px] {{ request()->routeIs('work.staff') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span>My Work &amp; Attendance</span>
+            </a>
+
             <a href="{{ route('tasks.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('tasks.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                 <svg class="w-[18px] h-[18px] {{ request()->routeIs('tasks.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
@@ -144,7 +160,7 @@
                 <svg class="w-[18px] h-[18px] {{ request()->routeIs('profile.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                 </svg>
-                <span>Profile & KYC</span>
+                <span>Profile &amp; KYC</span>
             </a>
         </nav>
 
@@ -155,7 +171,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <p class="text-xs font-bold text-slate-900 truncate">{{ $user->name }}</p>
-                    <p class="text-[11px] text-slate-500 truncate">{{ $user->role }} • {{ $user->staff_code }}</p>
+                    <p class="text-[11px] text-slate-500 truncate">{{ $user->role }} &bull; {{ $user->staff_code }}</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('logout') }}">

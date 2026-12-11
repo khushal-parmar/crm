@@ -14,6 +14,7 @@ use App\Http\Controllers\ClientAssignmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\WorkLogController;
 use App\Http\Controllers\WorkSubmissionController;
 
 Route::get('/', function () {
@@ -36,6 +37,15 @@ Route::middleware(['auth:client'])->group(function () {
 
 Route::middleware(['auth:web'])->group(function () {
 
+// Staff Daily Work & Attendance
+Route::get('/my-work', [WorkLogController::class, 'staffWork'])->name('work.staff');
+Route::post('/my-work/submit', [WorkLogController::class, 'submitWork'])->name('work.submit');
+
+// Admin Work & Attendance Management
+Route::get('/admin/work-logs', [WorkLogController::class, 'adminIndex'])->name('work.admin');
+Route::post('/admin/work-logs/save', [WorkLogController::class, 'adminStoreOrUpdate'])->name('work.admin.save');
+Route::patch('/admin/work-logs/{staff}/salary', [WorkLogController::class, 'adminUpdateSalary'])->name('work.admin.salary');
+Route::delete('/admin/work-logs/{workLog}', [WorkLogController::class, 'adminDestroy'])->name('work.admin.destroy');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'editStaff'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'updateStaff'])->name('profile.update');
