@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Traits\BelongsToBranch;
 
 class Staff extends Authenticatable
 {
     use HasFactory, Notifiable;
-
+use BelongsToBranch;
     protected $table = 'staff';
 
     protected $fillable = [
@@ -29,6 +30,7 @@ class Staff extends Authenticatable
         'bond_signature',
         'bond_signed_at',
         'monthly_salary',
+        'branch_id',
     ];
 
     protected $hidden = [

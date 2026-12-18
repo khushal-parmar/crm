@@ -26,7 +26,19 @@ class AuthController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+if (Auth::guard('web')->attempt($credentials)) {
+    $request->session()->regenerate();
+    $user = Auth::guard('web')->user();
 
+    // Fakt Super Admin ne All Branches boxes par moklo
+    if ($user->role === 'Super Admin') {
+        session()->forget(['active_branch_id', 'active_branch_name']);
+        return redirect()->route('branches.index');
+    }
+
+    // Branch Admin, Manager ane Staff seedha potani branch na dashboard par jase
+    return redirect()->route('dashboard');
+}
         if (Auth::guard('web')->attempt($credentials, $remember)) {
             $request->session()->regenerate();
 

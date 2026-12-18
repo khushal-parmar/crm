@@ -28,20 +28,22 @@
             $q->where(function ($sub) use ($user) {
                 $sub->where('recipient_type', 'staff')->where('recipient_id', $user->id);
             });
-            if (in_array($user->role, ['Admin', 'Manager'])) {
+            if (in_array($user->role, ['Super Admin', 'Admin', 'Manager'])) {
                 $q->orWhere('recipient_type', 'admin_manager');
             }
         })->latest()->take(10)->get();
 
         $unreadCount = $notifications->where('is_read', false)->count();
         $initials = collect(explode(' ', $user->name))->map(fn($n) => strtoupper(substr($n, 0, 1)))->take(2)->implode('');
+        $isSuperAdmin = $user->role === 'Super Admin';
+        $hasActiveBranch = session()->has('active_branch_name');
     @endphp
 
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity"></div>
 
     <aside id="sidebarMenu" class="fixed inset-y-0 left-0 z-40 w-[268px] h-screen bg-white border-r border-slate-200/80 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out">
         <div class="h-16 px-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
+            <a href="{{ $isSuperAdmin && !$hasActiveBranch ? route('branches.index') : route('dashboard') }}" class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
@@ -60,6 +62,15 @@
         </div>
 
         <nav class="p-3.5 space-y-1 text-[13.5px] font-medium flex-1 overflow-y-auto">
+            @if($isSuperAdmin)
+                <a href="{{ route('branches.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('branches.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                    <svg class="w-[18px] h-[18px] {{ request()->routeIs('branches.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                    <span>All Branches</span>
+                </a>
+            @endif
+
             <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('dashboard') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                 <svg class="w-[18px] h-[18px] {{ request()->routeIs('dashboard') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
@@ -67,7 +78,7 @@
                 <span>Dashboard</span>
             </a>
 
-            @if(in_array($user->role, ['Admin', 'Manager']))
+            @if(in_array($user->role, ['Super Admin', 'Admin', 'Manager']))
                 <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Clients &amp; Billing</div>
 
                 <a href="{{ route('clients.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('clients.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -99,7 +110,7 @@
                 </a>
             @endif
 
-            @if(in_array($user->role, ['Admin', 'Manager']))
+            @if(in_array($user->role, ['Super Admin', 'Admin', 'Manager']))
                 <div class="pt-4 pb-1.5 px-3.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Organization</div>
 
                 <a href="{{ route('work.admin') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('work.admin*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -110,7 +121,7 @@
                 </a>
             @endif
 
-            @if($user->role === 'Admin')
+            @if(in_array($user->role, ['Super Admin', 'Admin']))
                 <a href="{{ route('staff.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('staff.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                     <svg class="w-[18px] h-[18px] {{ request()->routeIs('staff.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
@@ -187,22 +198,34 @@
     </aside>
 
     <div class="min-h-screen flex flex-col lg:pl-[268px]">
-        <header class="h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20">
-            <div class="flex items-center gap-3">
-                <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl focus:outline-none transition">
+        <header class="h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl focus:outline-none transition shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <div class="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-100/80 px-3 py-1.5 rounded-lg">
+                <div class="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-100/80 px-3 py-1.5 rounded-lg shrink-0">
                     <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                     </svg>
                     <span>{{ now()->format('l, d M Y') }}</span>
                 </div>
+
+                @if($isSuperAdmin && $hasActiveBranch)
+                    <form method="POST" action="{{ route('branches.exit') }}" class="flex items-center gap-2 shrink-0">
+                        @csrf
+                        <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100 truncate max-w-[140px] sm:max-w-none">
+                            Branch: {{ session('active_branch_name') }}
+                        </span>
+                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition whitespace-nowrap">
+                            &larr; All Branches
+                        </button>
+                    </form>
+                @endif
             </div>
 
-            <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
                 <div class="relative">
                     <button type="button" onclick="document.getElementById('notifDropdown').classList.toggle('hidden')" class="relative p-2 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/70 rounded-xl focus:outline-none transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

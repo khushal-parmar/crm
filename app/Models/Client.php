@@ -5,11 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-
+use App\Traits\BelongsToBranch;
 class Client extends Authenticatable
 {
     use HasFactory, Notifiable;
-
+use BelongsToBranch;
     protected $fillable = [
         'client_code',
         'name',
@@ -20,6 +20,7 @@ class Client extends Authenticatable
         'address',
         'package_id',
         'status',
+        'branch_id',
     ];
 
     protected $hidden = [

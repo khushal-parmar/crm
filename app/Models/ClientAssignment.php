@@ -4,11 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToBranch;
 class ClientAssignment extends Model
 {
     use HasFactory;
-
+use BelongsToBranch;
     protected $fillable = [
         'assignment_code',
         'client_id',

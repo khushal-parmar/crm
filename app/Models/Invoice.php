@@ -4,11 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToBranch;
 class Invoice extends Model
 {
     use HasFactory;
-
+use BelongsToBranch;
     protected $fillable = [
         'invoice_code',
         'client_id',
@@ -16,6 +16,7 @@ class Invoice extends Model
         'due_date',
         'total_amount',
         'status',
+        'branch_id',
     ];
 
     protected function casts(): array

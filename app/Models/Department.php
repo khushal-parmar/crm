@@ -4,16 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToBranch;
 class Department extends Model
 {
     use HasFactory;
-
+use BelongsToBranch;
     protected $fillable = [
         'dept_code',
         'name',
         'head_staff_id',
         'status',
+        'branch_id',
     ];
 
     public function staff()

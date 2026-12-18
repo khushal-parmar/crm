@@ -4,26 +4,40 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToBranch;
 class StaffWorkLog extends Model
 {
     use HasFactory;
-
+use BelongsToBranch;
     protected $fillable = [
         'staff_id',
+        'assigned_by',
         'work_date',
         'work_description',
         'work_link',
         'status',
+        'workflow_status',
+        'accepted_at',
+        'completed_at',
         'admin_remark',
+        'is_admin_override',
+        'branch_id',
     ];
 
     protected $casts = [
         'work_date' => 'date',
+        'accepted_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'is_admin_override' => 'boolean',
     ];
 
     public function staff()
     {
         return $this->belongsTo(Staff::class, 'staff_id');
+    }
+
+    public function assigner()
+    {
+        return $this->belongsTo(Staff::class, 'assigned_by');
     }
 }

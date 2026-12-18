@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BranchController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\ProfileController;
@@ -36,35 +37,43 @@ Route::middleware(['auth:client'])->group(function () {
 });
 
 Route::middleware(['auth:web'])->group(function () {
-
-// Staff Daily Work & Attendance
-Route::get('/my-work', [WorkLogController::class, 'staffWork'])->name('work.staff');
-Route::post('/my-work/submit', [WorkLogController::class, 'submitWork'])->name('work.submit');
-
-// Admin Work & Attendance Management
-Route::get('/admin/work-logs', [WorkLogController::class, 'adminIndex'])->name('work.admin');
-Route::post('/admin/work-logs/save', [WorkLogController::class, 'adminStoreOrUpdate'])->name('work.admin.save');
-Route::patch('/admin/work-logs/{staff}/salary', [WorkLogController::class, 'adminUpdateSalary'])->name('work.admin.salary');
-Route::delete('/admin/work-logs/{workLog}', [WorkLogController::class, 'adminDestroy'])->name('work.admin.destroy');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'editStaff'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'updateStaff'])->name('profile.update');
     Route::post('/notifications/read', [NotificationController::class, 'markStaffRead'])->name('notifications.read');
 
-    // Staff Profile - Document Upload & Digital Bond Signing
+    Route::get('/my-work', [WorkLogController::class, 'staffWork'])->name('work.staff');
+    Route::post('/my-work/submit', [WorkLogController::class, 'submitWork'])->name('work.submit');
+    Route::post('/my-work/{workLog}/accept', [WorkLogController::class, 'acceptWork'])->name('work.accept');
+    Route::post('/my-work/{workLog}/done', [WorkLogController::class, 'doneWork'])->name('work.done');
+
     Route::post('/profile/documents', [ProfileController::class, 'uploadDocument'])->name('profile.documents.store');
     Route::delete('/profile/documents/{document}', [ProfileController::class, 'deleteDocument'])->name('profile.documents.destroy');
     Route::post('/profile/sign-bond', [ProfileController::class, 'signBond'])->name('profile.bond.sign');
     Route::get('/staff/{staff}/bond-pdf', [ProfileController::class, 'downloadBondPdf'])->name('staff.bond.pdf');
 
-    Route::middleware(['role:Admin'])->group(function () {
+    Route::middleware(['role:Super Admin'])->group(function () {
+        Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+        Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+        Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->name('branches.destroy');
+        Route::get('/branches/{branch}/enter', [BranchController::class, 'enter'])->name('branches.enter');
+        Route::post('/branches/exit', [BranchController::class, 'exit'])->name('branches.exit');
+    });
+
+    Route::middleware(['role:Super Admin,Admin'])->group(function () {
         Route::resource('departments', DepartmentController::class)->except(['show', 'create', 'edit']);
         Route::resource('packages', ServicePackageController::class)->except(['show', 'create', 'edit']);
         Route::resource('staff', StaffController::class);
         Route::patch('/staff/documents/{document}/verify', [ProfileController::class, 'verifyDocument'])->name('staff.documents.verify');
     });
 
-    Route::middleware(['role:Admin,Manager'])->group(function () {
+    Route::middleware(['role:Super Admin,Admin,Manager'])->group(function () {
+        Route::get('/admin/work-logs', [WorkLogController::class, 'adminIndex'])->name('work.admin');
+        Route::post('/admin/work-logs/save', [WorkLogController::class, 'adminStoreOrUpdate'])->name('work.admin.save');
+        Route::patch('/admin/work-logs/{staff}/salary', [WorkLogController::class, 'adminUpdateSalary'])->name('work.admin.salary');
+        Route::delete('/admin/work-logs/{workLog}', [WorkLogController::class, 'adminDestroy'])->name('work.admin.destroy');
+
         Route::resource('clients', ClientController::class);
         Route::resource('assignments', ClientAssignmentController::class)->except(['show', 'create', 'edit']);
         Route::resource('invoices', InvoiceController::class);
@@ -80,4 +89,12 @@ Route::delete('/admin/work-logs/{workLog}', [WorkLogController::class, 'adminDes
     Route::get('/submissions', [WorkSubmissionController::class, 'index'])->name('submissions.index');
     Route::post('/submissions', [WorkSubmissionController::class, 'store'])->name('submissions.store');
     Route::delete('/submissions/{submission}', [WorkSubmissionController::class, 'destroy'])->name('submissions.destroy');
+});
+Route::middleware(['role:Super Admin'])->group(function () {
+    Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+    Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+    Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->name('branches.destroy');
+    Route::get('/branches/{branch}/enter', [BranchController::class, 'enter'])->name('branches.enter');
+    Route::post('/branches/exit', [BranchController::class, 'exit'])->name('branches.exit');
 });

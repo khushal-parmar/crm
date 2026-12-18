@@ -166,7 +166,7 @@
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 ring-1 ring-rose-600/20">
                                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                                     Changes Requested
-                                </span>
+                                </span> 
                             @else
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 ring-1 ring-amber-600/20">
                                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>

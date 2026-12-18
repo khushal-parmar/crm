@@ -4,11 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToBranch;
 class Task extends Model
 {
     use HasFactory;
-
+use BelongsToBranch;
     protected $fillable = [
         'task_code',
         'client_id',
@@ -19,6 +19,7 @@ class Task extends Model
         'deadline',
         'status',
         'completed_date',
+        'branch_id',
     ];
 
     protected function casts(): array

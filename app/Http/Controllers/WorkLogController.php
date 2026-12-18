@@ -9,9 +9,6 @@ use Illuminate\Http\Request;
 
 class WorkLogController extends Controller
 {
-    /**
-     * Staff View: Own Monthly Calendar + Work Submit + Salary Summary
-     */
     public function staffWork(Request $request)
     {
         $staff = auth()->user();
@@ -20,9 +17,64 @@ class WorkLogController extends Controller
         return view('work.staff_calendar', $data);
     }
 
-    /**
-     * Staff Action: Submit Daily Work & Mark Present
-     */
+    public function acceptWork(StaffWorkLog $workLog)
+    {
+        $staff = auth()->user();
+
+        if ($workLog->staff_id !== $staff->id) {
+            abort(403);
+        }
+
+        if ($workLog->work_date->gt(Carbon::today())) {
+            return back()->withErrors(['work' => 'This work is not active yet.']);
+        }
+
+        if ($workLog->workflow_status === 'Done') {
+            return back()->with('success', 'Work is already marked Done.');
+        }
+
+        if ($workLog->work_date->lt(Carbon::today()) || ($workLog->work_date->isToday() && now()->hour >= 18)) {
+            return back()->withErrors(['work' => 'Deadline (6:00 PM) has passed for this date.']);
+        }
+
+        $workLog->update([
+            'workflow_status' => 'Accepted',
+            'accepted_at' => now(),
+            'status' => 'Present',
+        ]);
+
+        return back()->with('success', 'Work accepted! You are marked Present. Please click Done before 6:00 PM.');
+    }
+
+    public function doneWork(StaffWorkLog $workLog)
+    {
+        $staff = auth()->user();
+
+        if ($workLog->staff_id !== $staff->id) {
+            abort(403);
+        }
+
+        if ($workLog->work_date->gt(Carbon::today())) {
+            return back()->withErrors(['work' => 'This work is not active yet.']);
+        }
+
+        if ($workLog->workflow_status !== 'Accepted') {
+            return back()->withErrors(['work' => 'Please accept the work first before marking it Done.']);
+        }
+
+        if ($workLog->work_date->lt(Carbon::today()) || ($workLog->work_date->isToday() && now()->hour >= 18)) {
+            return back()->withErrors(['work' => 'The 6:00 PM deadline has passed. Status is auto-set to Absent.']);
+        }
+
+        $workLog->update([
+            'workflow_status' => 'Done',
+            'completed_at' => now(),
+            'status' => 'Present',
+        ]);
+
+        return back()->with('success', 'Work completed! Your attendance is locked as Present.');
+    }
+
     public function submitWork(Request $request)
     {
         $request->validate([
@@ -34,8 +86,16 @@ class WorkLogController extends Controller
         $staff = auth()->user();
         $date = Carbon::parse($request->work_date);
 
-        if ($date->isFuture() && !$date->isToday()) {
+        if ($date->gt(Carbon::today())) {
             return back()->withErrors(['work_date' => 'You cannot submit work for future dates.']);
+        }
+
+        $existing = StaffWorkLog::where('staff_id', $staff->id)
+            ->whereDate('work_date', $date->format('Y-m-d'))
+            ->first();
+
+        if ($existing && $existing->is_admin_override) {
+            return back()->withErrors(['work_date' => 'Admin has locked this date manually.']);
         }
 
         StaffWorkLog::updateOrCreate(
@@ -47,60 +107,101 @@ class WorkLogController extends Controller
                 'work_description' => $request->work_description,
                 'work_link' => $request->work_link,
                 'status' => 'Present',
+                'workflow_status' => 'Done',
+                'completed_at' => now(),
             ]
         );
 
         return back()->with('success', 'Work submitted & attendance marked Present for ' . $date->format('d-M-Y') . '!');
     }
 
-    /**
-     * Admin View: Monitor Any Staff's Calendar, Work Logs & Edit Salary/Attendance
-     */
     public function adminIndex(Request $request)
     {
         $staffList = Staff::orderBy('name')->get();
-        $selectedStaffId = $request->staff_id ?? ($staffList->first()->id ?? auth()->id());
-        $selectedStaff = Staff::findOrFail($selectedStaffId);
 
+        // Jo staff_id select na hoy to badha staff na nana cards grid batavo
+        if (!$request->filled('staff_id')) {
+            $today = Carbon::today();
+            $todayLogs = StaffWorkLog::whereDate('work_date', $today)->get()->keyBy('staff_id');
+
+            $staffSummaries = $staffList->map(function ($member) use ($todayLogs, $today) {
+                $log = $todayLogs->get($member->id);
+                $resolved = $this->resolveDayStatus($log, $today, $today, $today->isSunday());
+
+                return [
+                    'staff' => $member,
+                    'today_status' => $resolved['status'],
+                    'workflow_status' => $log?->workflow_status,
+                ];
+            });
+
+            return view('work.admin_index', compact('staffSummaries'));
+        }
+
+        $selectedStaff = Staff::findOrFail($request->staff_id);
         $data = $this->buildCalendarData($selectedStaff, $request->month, $request->year);
         $data['staffList'] = $staffList;
 
         return view('work.admin_calendar', $data);
     }
 
-    /**
-     * Admin Action: Add or Edit Any Date's Work Log / Attendance Status
-     */
     public function adminStoreOrUpdate(Request $request)
     {
         $request->validate([
             'staff_id' => 'required|exists:staff,id',
             'work_date' => 'required|date',
-            'status' => 'required|in:Present,Absent,Holiday,Half Day',
+            'action_mode' => 'required|in:assign,override',
+            'status' => 'nullable|in:Present,Absent,Holiday,Half Day',
             'work_description' => 'nullable|string|max:2000',
             'work_link' => 'nullable|string|max:500',
             'admin_remark' => 'nullable|string|max:500',
         ]);
 
+        $dateStr = Carbon::parse($request->work_date)->format('Y-m-d');
+
+        if ($request->action_mode === 'assign') {
+            StaffWorkLog::updateOrCreate(
+                [
+                    'staff_id' => $request->staff_id,
+                    'work_date' => $dateStr,
+                ],
+                [
+                    'assigned_by' => auth()->id(),
+                    'work_description' => $request->work_description,
+                    'work_link' => $request->work_link,
+                    'admin_remark' => $request->admin_remark,
+                    'status' => 'Absent',
+                    'workflow_status' => 'Assigned',
+                    'accepted_at' => null,
+                    'completed_at' => null,
+                    'is_admin_override' => false,
+                ]
+            );
+
+            return back()->with('success', 'Work assigned for ' . Carbon::parse($dateStr)->format('d-M-Y') . '. Staff will see it on that date.');
+        }
+
+        // Manual Admin Override (6:00 PM rule skip thase)
+        $status = $request->status ?? 'Present';
+
         StaffWorkLog::updateOrCreate(
             [
                 'staff_id' => $request->staff_id,
-                'work_date' => Carbon::parse($request->work_date)->format('Y-m-d'),
+                'work_date' => $dateStr,
             ],
             [
-                'status' => $request->status,
+                'assigned_by' => auth()->id(),
+                'status' => $status,
                 'work_description' => $request->work_description,
                 'work_link' => $request->work_link,
                 'admin_remark' => $request->admin_remark,
+                'is_admin_override' => true,
             ]
         );
 
-        return back()->with('success', 'Work log & attendance updated successfully.');
+        return back()->with('success', 'Manual override saved (' . $status . ') for ' . Carbon::parse($dateStr)->format('d-M-Y') . '.');
     }
 
-    /**
-     * Admin Action: Update Staff Monthly Salary Quickly
-     */
     public function adminUpdateSalary(Request $request, Staff $staff)
     {
         $request->validate([
@@ -112,9 +213,6 @@ class WorkLogController extends Controller
         return back()->with('success', 'Monthly salary updated for ' . $staff->name . '.');
     }
 
-    /**
-     * Admin Action: Delete a Work Log Entry
-     */
     public function adminDestroy(StaffWorkLog $workLog)
     {
         $workLog->delete();
@@ -122,9 +220,6 @@ class WorkLogController extends Controller
         return back()->with('success', 'Work log entry deleted.');
     }
 
-    /**
-     * Core Calendar & Salary Calculation Engine
-     */
     private function buildCalendarData(Staff $staff, $monthParam = null, $yearParam = null): array
     {
         $month = (int) ($monthParam ?: now()->month);
@@ -157,17 +252,8 @@ class WorkLogController extends Controller
             $isSunday = $currentDate->isSunday();
             $log = $logs->get($dateStr);
 
-            if ($log) {
-                $status = $log->status;
-            } elseif ($isSunday) {
-                $status = 'Holiday';
-            } elseif ($currentDate->lt($today)) {
-                $status = 'Absent';
-            } elseif ($currentDate->isToday()) {
-                $status = 'Pending Today';
-            } else {
-                $status = 'Upcoming';
-            }
+            $resolved = $this->resolveDayStatus($log, $currentDate, $today, $isSunday);
+            $status = $resolved['status'];
 
             $dayEarned = 0;
             $dayCut = 0;
@@ -198,6 +284,7 @@ class WorkLogController extends Controller
                 'is_today' => $currentDate->isToday(),
                 'is_future' => $currentDate->gt($today),
                 'status' => $status,
+                'sub_label' => $resolved['sub_label'],
                 'per_day_salary' => $perDaySalary,
                 'day_earned' => $dayEarned,
                 'day_cut' => $dayCut,
@@ -225,6 +312,96 @@ class WorkLogController extends Controller
             'absentCount' => $absentCount,
             'payableSalary' => round($payableSalary, 2),
             'cutSalary' => round($cutSalary, 2),
+        ];
+    }
+
+    private function resolveDayStatus(?StaffWorkLog $log, Carbon $currentDate, Carbon $today, bool $isSunday): array
+    {
+        $isPast = $currentDate->lt($today);
+        $isToday = $currentDate->isToday();
+        $isFuture = $currentDate->gt($today);
+        $after6PM = now()->hour >= 18;
+
+        // 1. Admin manual override hamesha top priority par rese
+        if ($log && $log->is_admin_override) {
+            return [
+                'status' => $log->status,
+                'sub_label' => 'Admin Override',
+            ];
+        }
+
+        // 2. Assigned work workflow (Assign -> Accept -> Done before 6 PM)
+        if ($log && $log->workflow_status) {
+            if ($log->workflow_status === 'Done') {
+                return [
+                    'status' => 'Present',
+                    'sub_label' => 'Done',
+                ];
+            }
+
+            if ($log->workflow_status === 'Accepted') {
+                if ($isPast || ($isToday && $after6PM)) {
+                    return [
+                        'status' => 'Absent',
+                        'sub_label' => 'Missed 6 PM Done',
+                    ];
+                }
+
+                return [
+                    'status' => 'Present',
+                    'sub_label' => 'Accepted (Done before 6 PM)',
+                ];
+            }
+
+            if ($log->workflow_status === 'Assigned') {
+                if ($isFuture) {
+                    return [
+                        'status' => 'Upcoming',
+                        'sub_label' => 'Assigned (Upcoming)',
+                    ];
+                }
+
+                return [
+                    'status' => 'Absent',
+                    'sub_label' => 'Pending Accept',
+                ];
+            }
+        }
+
+        // 3. Normal self-submitted entry
+        if ($log) {
+            return [
+                'status' => $log->status,
+                'sub_label' => $log->status,
+            ];
+        }
+
+        // 4. Sunday Paid Holiday
+        if ($isSunday) {
+            return [
+                'status' => 'Holiday',
+                'sub_label' => 'Sunday Paid Off',
+            ];
+        }
+
+        // 5. No log on past / today / future
+        if ($isPast) {
+            return [
+                'status' => 'Absent',
+                'sub_label' => 'No work submitted',
+            ];
+        }
+
+        if ($isToday) {
+            return [
+                'status' => 'Pending Today',
+                'sub_label' => 'Pending Today',
+            ];
+        }
+
+        return [
+            'status' => 'Upcoming',
+            'sub_label' => 'Upcoming',
         ];
     }
 }
