@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 
 class WorkLogController extends Controller
 {
+    private string $tz = 'Asia/Kolkata';
+
     public function staffWork(Request $request)
     {
         $staff = auth()->user();
@@ -25,7 +27,11 @@ class WorkLogController extends Controller
             abort(403);
         }
 
-        if ($workLog->work_date->gt(Carbon::today())) {
+        $today = Carbon::today($this->tz);
+        $now = Carbon::now($this->tz);
+        $workDate = $workLog->work_date->copy()->timezone($this->tz)->startOfDay();
+
+        if ($workDate->gt($today)) {
             return back()->withErrors(['work' => 'This work is not active yet.']);
         }
 
@@ -33,13 +39,13 @@ class WorkLogController extends Controller
             return back()->with('success', 'Work is already marked Done.');
         }
 
-        if ($workLog->work_date->lt(Carbon::today()) || ($workLog->work_date->isToday() && now()->hour >= 18)) {
+        if ($workDate->lt($today) || ($workDate->isSameDay($today) && $now->hour >= 18)) {
             return back()->withErrors(['work' => 'Deadline (6:00 PM) has passed for this date.']);
         }
 
         $workLog->update([
             'workflow_status' => 'Accepted',
-            'accepted_at' => now(),
+            'accepted_at' => $now,
             'status' => 'Present',
         ]);
 
@@ -54,7 +60,11 @@ class WorkLogController extends Controller
             abort(403);
         }
 
-        if ($workLog->work_date->gt(Carbon::today())) {
+        $today = Carbon::today($this->tz);
+        $now = Carbon::now($this->tz);
+        $workDate = $workLog->work_date->copy()->timezone($this->tz)->startOfDay();
+
+        if ($workDate->gt($today)) {
             return back()->withErrors(['work' => 'This work is not active yet.']);
         }
 
@@ -62,13 +72,13 @@ class WorkLogController extends Controller
             return back()->withErrors(['work' => 'Please accept the work first before marking it Done.']);
         }
 
-        if ($workLog->work_date->lt(Carbon::today()) || ($workLog->work_date->isToday() && now()->hour >= 18)) {
+        if ($workDate->lt($today) || ($workDate->isSameDay($today) && $now->hour >= 18)) {
             return back()->withErrors(['work' => 'The 6:00 PM deadline has passed. Status is auto-set to Absent.']);
         }
 
         $workLog->update([
             'workflow_status' => 'Done',
-            'completed_at' => now(),
+            'completed_at' => $now,
             'status' => 'Present',
         ]);
 
@@ -84,9 +94,10 @@ class WorkLogController extends Controller
         ]);
 
         $staff = auth()->user();
-        $date = Carbon::parse($request->work_date);
+        $today = Carbon::today($this->tz);
+        $date = Carbon::parse($request->work_date, $this->tz)->startOfDay();
 
-        if ($date->gt(Carbon::today())) {
+        if ($date->gt($today)) {
             return back()->withErrors(['work_date' => 'You cannot submit work for future dates.']);
         }
 
@@ -108,7 +119,7 @@ class WorkLogController extends Controller
                 'work_link' => $request->work_link,
                 'status' => 'Present',
                 'workflow_status' => 'Done',
-                'completed_at' => now(),
+                'completed_at' => Carbon::now($this->tz),
             ]
         );
 
@@ -119,10 +130,9 @@ class WorkLogController extends Controller
     {
         $staffList = Staff::orderBy('name')->get();
 
-        // Jo staff_id select na hoy to badha staff na nana cards grid batavo
         if (!$request->filled('staff_id')) {
-            $today = Carbon::today();
-            $todayLogs = StaffWorkLog::whereDate('work_date', $today)->get()->keyBy('staff_id');
+            $today = Carbon::today($this->tz);
+            $todayLogs = StaffWorkLog::whereDate('work_date', $today->format('Y-m-d'))->get()->keyBy('staff_id');
 
             $staffSummaries = $staffList->map(function ($member) use ($todayLogs, $today) {
                 $log = $todayLogs->get($member->id);
@@ -157,7 +167,7 @@ class WorkLogController extends Controller
             'admin_remark' => 'nullable|string|max:500',
         ]);
 
-        $dateStr = Carbon::parse($request->work_date)->format('Y-m-d');
+        $dateStr = Carbon::parse($request->work_date, $this->tz)->format('Y-m-d');
 
         if ($request->action_mode === 'assign') {
             StaffWorkLog::updateOrCreate(
@@ -178,10 +188,9 @@ class WorkLogController extends Controller
                 ]
             );
 
-            return back()->with('success', 'Work assigned for ' . Carbon::parse($dateStr)->format('d-M-Y') . '. Staff will see it on that date.');
+            return back()->with('success', 'Work assigned for ' . Carbon::parse($dateStr, $this->tz)->format('d-M-Y') . '. Staff will see it on that date.');
         }
 
-        // Manual Admin Override (6:00 PM rule skip thase)
         $status = $request->status ?? 'Present';
 
         StaffWorkLog::updateOrCreate(
@@ -199,7 +208,7 @@ class WorkLogController extends Controller
             ]
         );
 
-        return back()->with('success', 'Manual override saved (' . $status . ') for ' . Carbon::parse($dateStr)->format('d-M-Y') . '.');
+        return back()->with('success', 'Manual override saved (' . $status . ') for ' . Carbon::parse($dateStr, $this->tz)->format('d-M-Y') . '.');
     }
 
     public function adminUpdateSalary(Request $request, Staff $staff)
@@ -222,12 +231,14 @@ class WorkLogController extends Controller
 
     private function buildCalendarData(Staff $staff, $monthParam = null, $yearParam = null): array
     {
-        $month = (int) ($monthParam ?: now()->month);
-        $year = (int) ($yearParam ?: now()->year);
+        $now = Carbon::now($this->tz);
+        $today = Carbon::today($this->tz);
 
-        $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth();
+        $month = (int) ($monthParam ?: $now->month);
+        $year = (int) ($yearParam ?: $now->year);
+
+        $startOfMonth = Carbon::createFromDate($year, $month, 1, $this->tz)->startOfMonth();
         $daysInMonth = $startOfMonth->daysInMonth;
-        $today = Carbon::today();
 
         $monthlySalary = (float) ($staff->monthly_salary ?? 0);
         $perDaySalary = $daysInMonth > 0 ? round($monthlySalary / $daysInMonth, 2) : 0;
@@ -247,9 +258,11 @@ class WorkLogController extends Controller
         $cutSalary = 0;
 
         for ($day = 1; $day <= $daysInMonth; $day++) {
-            $currentDate = Carbon::createFromDate($year, $month, $day);
+            $currentDate = Carbon::createFromDate($year, $month, $day, $this->tz)->startOfDay();
             $dateStr = $currentDate->format('Y-m-d');
             $isSunday = $currentDate->isSunday();
+            $isToday = $currentDate->isSameDay($today);
+            $isFuture = $currentDate->gt($today);
             $log = $logs->get($dateStr);
 
             $resolved = $this->resolveDayStatus($log, $currentDate, $today, $isSunday);
@@ -260,8 +273,12 @@ class WorkLogController extends Controller
 
             if ($status === 'Present' || $status === 'Holiday') {
                 $dayEarned = $perDaySalary;
-                if ($status === 'Present') $presentCount++;
-                if ($status === 'Holiday') $holidayCount++;
+                if ($status === 'Present') {
+                    $presentCount++;
+                }
+                if ($status === 'Holiday') {
+                    $holidayCount++;
+                }
             } elseif ($status === 'Half Day') {
                 $dayEarned = round($perDaySalary / 2, 2);
                 $dayCut = round($perDaySalary / 2, 2);
@@ -281,8 +298,8 @@ class WorkLogController extends Controller
                 'day_num' => $day,
                 'day_name' => $currentDate->format('D'),
                 'is_sunday' => $isSunday,
-                'is_today' => $currentDate->isToday(),
-                'is_future' => $currentDate->gt($today),
+                'is_today' => $isToday,
+                'is_future' => $isFuture,
                 'status' => $status,
                 'sub_label' => $resolved['sub_label'],
                 'per_day_salary' => $perDaySalary,
@@ -317,12 +334,14 @@ class WorkLogController extends Controller
 
     private function resolveDayStatus(?StaffWorkLog $log, Carbon $currentDate, Carbon $today, bool $isSunday): array
     {
-        $isPast = $currentDate->lt($today);
-        $isToday = $currentDate->isToday();
-        $isFuture = $currentDate->gt($today);
-        $after6PM = now()->hour >= 18;
+        $dayStart = $currentDate->copy()->startOfDay();
+        $todayStart = $today->copy()->startOfDay();
 
-        // 1. Admin manual override hamesha top priority par rese
+        $isPast = $dayStart->lt($todayStart);
+        $isToday = $dayStart->isSameDay($todayStart);
+        $isFuture = $dayStart->gt($todayStart);
+        $after6PM = Carbon::now($this->tz)->hour >= 18;
+
         if ($log && $log->is_admin_override) {
             return [
                 'status' => $log->status,
@@ -330,7 +349,6 @@ class WorkLogController extends Controller
             ];
         }
 
-        // 2. Assigned work workflow (Assign -> Accept -> Done before 6 PM)
         if ($log && $log->workflow_status) {
             if ($log->workflow_status === 'Done') {
                 return [
@@ -368,7 +386,6 @@ class WorkLogController extends Controller
             }
         }
 
-        // 3. Normal self-submitted entry
         if ($log) {
             return [
                 'status' => $log->status,
@@ -376,7 +393,6 @@ class WorkLogController extends Controller
             ];
         }
 
-        // 4. Sunday Paid Holiday
         if ($isSunday) {
             return [
                 'status' => 'Holiday',
@@ -384,7 +400,6 @@ class WorkLogController extends Controller
             ];
         }
 
-        // 5. No log on past / today / future
         if ($isPast) {
             return [
                 'status' => 'Absent',
