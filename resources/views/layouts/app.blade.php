@@ -36,6 +36,7 @@
         $unreadCount = $notifications->where('is_read', false)->count();
         $initials = collect(explode(' ', $user->name))->map(fn($n) => strtoupper(substr($n, 0, 1)))->take(2)->implode('');
         $isSuperAdmin = $user->role === 'Super Admin';
+        $isMasterAdmin = $user->isMasterAdmin();
         $hasActiveBranch = session()->has('active_branch_name');
     @endphp
 
@@ -68,6 +69,15 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                     </svg>
                     <span>All Branches</span>
+                </a>
+            @endif
+
+            @if($isMasterAdmin)
+                <a href="{{ route('companies.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all {{ request()->routeIs('companies.*') ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs ring-1 ring-indigo-600/15' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                    <svg class="w-[18px] h-[18px] {{ request()->routeIs('companies.*') ? 'text-indigo-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/>
+                    </svg>
+                    <span>All Companies</span>
                 </a>
             @endif
 
@@ -211,7 +221,14 @@
                     </svg>
                     <span>{{ now()->format('l, d M Y') }}</span>
                 </div>
-
+                @if($isMasterAdmin && session()->has('active_company_id'))
+                    <form method="POST" action="{{ route('companies.exit') }}">
+                        @csrf
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                            &larr; All Companies
+                        </button>
+                    </form>
+                @endif
                 @if($isSuperAdmin && $hasActiveBranch)
                     <form method="POST" action="{{ route('branches.exit') }}" class="flex items-center gap-2 shrink-0">
                         @csrf

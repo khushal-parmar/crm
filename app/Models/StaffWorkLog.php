@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\BelongsToBranch;
+use App\Traits\BelongsToCompany;
 class StaffWorkLog extends Model
 {
+    use BelongsToCompany;
     use HasFactory;
 use BelongsToBranch;
     protected $fillable = [
@@ -22,6 +24,7 @@ use BelongsToBranch;
         'admin_remark',
         'is_admin_override',
         'branch_id',
+        'company_id',
     ];
 
     protected $casts = [

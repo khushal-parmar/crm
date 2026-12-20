@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\BelongsToBranch;
+use App\Traits\BelongsToCompany;
 class WorkSubmission extends Model
 {
+    use BelongsToCompany;
     use HasFactory;
 use BelongsToBranch;
     protected $fillable = [
@@ -21,6 +23,7 @@ use BelongsToBranch;
         'client_status',
         'client_feedback',
         'comments',
+        'company_id',
     ];
 
     protected function casts(): array

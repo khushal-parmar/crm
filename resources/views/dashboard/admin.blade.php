@@ -1,6 +1,74 @@
 @extends('layouts.app')
 
 @section('content')
+@if(auth()->check() && auth()->user()->isCompanySuperAdmin() && auth()->user()->company)
+    @php
+        $myCompany = auth()->user()->company;
+        $myPending = $myCompany->pending_amount;
+        $expiryReminder = $myCompany->expiry_reminder;
+    @endphp
+
+    <div class="space-y-3 mb-6">
+        @if($expiryReminder)
+            @php
+                $bannerStyle = match($expiryReminder['level']) {
+                    'critical' => 'bg-rose-600 text-white border-rose-700',
+                    'danger' => 'bg-rose-50 text-rose-900 border-rose-200',
+                    'warning' => 'bg-amber-50 text-amber-900 border-amber-200',
+                    default => 'bg-sky-50 text-sky-900 border-sky-200',
+                };
+                $badgeStyle = $expiryReminder['level'] === 'critical'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white border border-slate-200/80 text-slate-800';
+            @endphp
+            <div class="p-4 rounded-2xl border shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 {{ $bannerStyle }}">
+                <div>
+                    <p class="text-sm font-extrabold">{{ $expiryReminder['title'] }}</p>
+                    <p class="text-xs opacity-90 mt-0.5">{{ $expiryReminder['message'] }}</p>
+                </div>
+                <span class="px-3 py-1 rounded-xl text-xs font-bold shrink-0 w-fit {{ $badgeStyle }}">
+                    Expiry: {{ $myCompany->subscription_end->format('d M Y') }}
+                </span>
+            </div>
+        @endif
+
+        @if($myPending > 0)
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <p class="text-sm font-extrabold">Payment Reminder: ₹{{ number_format($myPending, 2) }} Pending</p>
+                    <p class="text-xs text-amber-800 mt-0.5">
+                        Total CRM Price: ₹{{ number_format($myCompany->plan_price, 2) }} | Paid: ₹{{ number_format($myCompany->paid_amount, 2) }} | Remaining: ₹{{ number_format($myPending, 2) }}
+                    </p>
+                </div>
+                <span class="px-3 py-1.5 rounded-xl bg-amber-200/70 text-amber-950 text-xs font-bold shrink-0 w-fit">
+                    Due Soon
+                </span>
+            </div>
+        @endif
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+                <span class="text-[10px] font-bold uppercase text-slate-400 block">Plan</span>
+                <span class="font-extrabold text-slate-900 text-sm">{{ $myCompany->plan_name }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase text-slate-400 block">Total CRM Price</span>
+                <span class="font-extrabold text-slate-900 text-sm">₹{{ number_format($myCompany->plan_price, 2) }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase text-emerald-600 block">Paid Amount</span>
+                <span class="font-extrabold text-emerald-700 text-sm">₹{{ number_format($myCompany->paid_amount, 2) }}</span>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold uppercase text-rose-500 block">Pending</span>
+                <span class="font-extrabold text-sm {{ $myPending > 0 ? 'text-rose-600' : 'text-emerald-600' }}">
+                    {{ $myPending > 0 ? '₹' . number_format($myPending, 2) : 'Fully Paid' }}
+                </span>
+            </div>
+        </div>
+    </div>
+@endif
+
 <div class="mb-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
     <div class="flex items-center gap-3.5">
         <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">

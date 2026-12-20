@@ -6,8 +6,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use App\Traits\BelongsToBranch;
+use App\Traits\BelongsToCompany;
 class Client extends Authenticatable
 {
+    use BelongsToCompany;
     use HasFactory, Notifiable;
 use BelongsToBranch;
     protected $fillable = [
@@ -21,6 +23,7 @@ use BelongsToBranch;
         'package_id',
         'status',
         'branch_id',
+        'company_id',
     ];
 
     protected $hidden = [

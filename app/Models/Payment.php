@@ -5,10 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\BelongsToBranch;
+use App\Traits\BelongsToCompany;
 class Payment extends Model
 {
-    use HasFactory;
-use BelongsToBranch;
+    use HasFactory, BelongsToBranch, BelongsToCompany;
     protected $fillable = [
         'payment_code',
         'invoice_id',
@@ -17,6 +17,7 @@ use BelongsToBranch;
         'method',
         'transaction_ref',
         'branch_id',
+        'company_id',
     ];
 
     protected function casts(): array

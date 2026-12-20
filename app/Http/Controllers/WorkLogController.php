@@ -11,6 +11,21 @@ class WorkLogController extends Controller
 {
     private string $tz = 'Asia/Kolkata';
 
+    private function activeCompanyId(): ?int
+    {
+        $user = auth()->user();
+
+        if ($user && $user->company_id !== null) {
+            return (int) $user->company_id;
+        }
+
+        if (session()->has('active_company_id')) {
+            return (int) session('active_company_id');
+        }
+
+        return null;
+    }
+
     public function staffWork(Request $request)
     {
         $staff = auth()->user();
@@ -115,6 +130,8 @@ class WorkLogController extends Controller
                 'work_date' => $date->format('Y-m-d'),
             ],
             [
+                'company_id' => $staff->company_id ?? $this->activeCompanyId(),
+                'branch_id' => $staff->branch_id,
                 'work_description' => $request->work_description,
                 'work_link' => $request->work_link,
                 'status' => 'Present',
@@ -128,7 +145,13 @@ class WorkLogController extends Controller
 
     public function adminIndex(Request $request)
     {
-        $staffList = Staff::orderBy('name')->get();
+        $companyId = $this->activeCompanyId();
+
+        $staffQuery = Staff::orderBy('name');
+        if ($companyId !== null) {
+            $staffQuery->where('company_id', $companyId);
+        }
+        $staffList = $staffQuery->get();
 
         if (!$request->filled('staff_id')) {
             $today = Carbon::today($this->tz);
@@ -148,7 +171,12 @@ class WorkLogController extends Controller
             return view('work.admin_index', compact('staffSummaries'));
         }
 
-        $selectedStaff = Staff::findOrFail($request->staff_id);
+        $selectedStaffQuery = Staff::query();
+        if ($companyId !== null) {
+            $selectedStaffQuery->where('company_id', $companyId);
+        }
+        $selectedStaff = $selectedStaffQuery->findOrFail($request->staff_id);
+
         $data = $this->buildCalendarData($selectedStaff, $request->month, $request->year);
         $data['staffList'] = $staffList;
 
@@ -167,15 +195,24 @@ class WorkLogController extends Controller
             'admin_remark' => 'nullable|string|max:500',
         ]);
 
+        $companyId = $this->activeCompanyId();
+        $targetStaffQuery = Staff::query();
+        if ($companyId !== null) {
+            $targetStaffQuery->where('company_id', $companyId);
+        }
+        $targetStaff = $targetStaffQuery->findOrFail($request->staff_id);
+
         $dateStr = Carbon::parse($request->work_date, $this->tz)->format('Y-m-d');
 
         if ($request->action_mode === 'assign') {
             StaffWorkLog::updateOrCreate(
                 [
-                    'staff_id' => $request->staff_id,
+                    'staff_id' => $targetStaff->id,
                     'work_date' => $dateStr,
                 ],
                 [
+                    'company_id' => $targetStaff->company_id ?? $companyId,
+                    'branch_id' => $targetStaff->branch_id,
                     'assigned_by' => auth()->id(),
                     'work_description' => $request->work_description,
                     'work_link' => $request->work_link,
@@ -195,10 +232,12 @@ class WorkLogController extends Controller
 
         StaffWorkLog::updateOrCreate(
             [
-                'staff_id' => $request->staff_id,
+                'staff_id' => $targetStaff->id,
                 'work_date' => $dateStr,
             ],
             [
+                'company_id' => $targetStaff->company_id ?? $companyId,
+                'branch_id' => $targetStaff->branch_id,
                 'assigned_by' => auth()->id(),
                 'status' => $status,
                 'work_description' => $request->work_description,

@@ -136,9 +136,11 @@
                             </svg>
                         </div>
                         <select name="role" required class="w-full pl-10 pr-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                            <option value="Staff" {{ old('role', $staff->role) === 'Staff' ? 'selected' : '' }}>Staff</option>
-                            <option value="Manager" {{ old('role', $staff->role) === 'Manager' ? 'selected' : '' }}>Manager</option>
-                            <option value="Admin" {{ old('role', $staff->role) === 'Admin' ? 'selected' : '' }}>Admin</option>
+                            @foreach($allowedRoles as $roleOption)
+                                <option value="{{ $roleOption }}" {{ old('role', $staff->role) === $roleOption ? 'selected' : '' }}>
+                                    {{ $roleOption }}
+                                </option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -171,7 +173,6 @@
                 </div>
             </div>
 
-            <!-- Employment Bond Section -->
             <div class="pt-4 border-t border-slate-100">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div class="flex items-center gap-2">

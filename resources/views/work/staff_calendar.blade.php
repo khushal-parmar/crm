@@ -31,7 +31,7 @@
                 <div class="grid grid-cols-7 bg-slate-50/90 border-b border-slate-200/80 text-center text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                     <div class="py-3 text-indigo-600">Sun (Holiday)</div>
                     <div class="py-3">Mon</div>
-                    <div class="py-3">Tue</div>
+                    <div class="py-3">Tue</div> 
                     <div class="py-3">Wed</div>
                     <div class="py-3">Thu</div>
                     <div class="py-3">Fri</div>
@@ -64,7 +64,7 @@
                             } elseif ($day['status'] === 'Pending Today') {
                                 $boxBg = 'bg-amber-50/40 ring-2 ring-inset ring-indigo-500/35';
                                 $badgeClass = 'bg-amber-100 text-amber-800';
-                            }
+                               }
 
                             $detailPayload = null;
                             if (!$isFuture && $log) {

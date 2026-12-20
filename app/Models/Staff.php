@@ -5,15 +5,16 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Traits\BelongsToCompany;
 use App\Traits\BelongsToBranch;
 
 class Staff extends Authenticatable
 {
-    use HasFactory, Notifiable;
-use BelongsToBranch;
+    use HasFactory, Notifiable, BelongsToBranch;
     protected $table = 'staff';
 
     protected $fillable = [
+        'company_id',
         'staff_code',
         'name',
         'email',
@@ -65,5 +66,19 @@ use BelongsToBranch;
     public function workLogs()
 {
     return $this->hasMany(StaffWorkLog::class, 'staff_id');
+}
+public function company()
+{
+    return $this->belongsTo(Company::class);
+}
+
+public function isMasterAdmin(): bool
+{
+    return $this->company_id === null && $this->branch_id === null && $this->role === 'Super Admin';
+}
+
+public function isCompanySuperAdmin(): bool
+{
+    return $this->company_id !== null && $this->branch_id === null && $this->role === 'Super Admin';
 }
 }

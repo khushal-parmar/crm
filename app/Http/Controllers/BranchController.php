@@ -32,6 +32,13 @@ class BranchController extends Controller
 
     public function store(Request $request)
     {
+        $companyId = auth()->user()->company_id ?? session('active_company_id');
+if ($companyId) {
+    $company = \App\Models\Company::find($companyId);
+    if ($company && $company->branches()->count() >= $company->max_branches) {
+        return back()->withErrors(['branch' => 'Branch limit reached for your plan (Max: ' . $company->max_branches . ').']);
+    }
+}
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'code' => 'required|string|max:20|unique:branches,code',

@@ -3,9 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-
+use App\Traits\BelongsToCompany;
 class Branch extends Model
 {
+    use BelongsToCompany;
     protected $fillable = [
         'name',
         'code',
@@ -13,5 +14,6 @@ class Branch extends Model
         'phone',
         'address',
         'status',
+        'company_id',
     ];
 }
