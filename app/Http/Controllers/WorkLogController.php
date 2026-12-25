@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Client;
 use App\Models\Staff;
 use App\Models\StaffWorkLog;
+use App\Models\WorkLogClient;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -64,10 +66,49 @@ class WorkLogController extends Controller
             'status' => 'Present',
         ]);
 
-        return back()->with('success', 'Work accepted! You are marked Present. Please click Done before 6:00 PM.');
+        return back()->with('success', 'Work accepted! You are marked Present. Please complete clients and Final Submit before 6:00 PM.');
     }
 
-    public function doneWork(StaffWorkLog $workLog)
+    public function toggleClientDone(StaffWorkLog $workLog, WorkLogClient $workLogClient)
+    {
+        $staff = auth()->user();
+
+        if ($workLog->staff_id !== $staff->id || $workLogClient->staff_work_log_id !== $workLog->id) {
+            abort(403);
+        }
+
+        $newStatus = $workLogClient->status === 'Done' ? 'Pending' : 'Done';
+
+        $workLogClient->update([
+            'status' => $newStatus,
+            'completed_at' => $newStatus === 'Done' ? Carbon::now($this->tz) : null,
+        ]);
+
+        return back()->with('success', ($workLogClient->client->name ?? 'Client') . ' marked as ' . $newStatus . '.');
+    }
+
+    public function uploadClientWork(Request $request, StaffWorkLog $workLog, WorkLogClient $workLogClient)
+    {
+        $staff = auth()->user();
+
+        if ($workLog->staff_id !== $staff->id || $workLogClient->staff_work_log_id !== $workLog->id) {
+            abort(403);
+        }
+
+        $request->validate([
+            'work_file' => 'required|file|max:10240',
+        ]);
+
+        $path = $request->file('work_file')->store('work_log_clients', 'public');
+
+        $workLogClient->update([
+            'work_file' => $path,
+        ]);
+
+        return back()->with('success', 'File uploaded for ' . ($workLogClient->client->name ?? 'Client') . '.');
+    }
+
+    public function doneWork(Request $request, StaffWorkLog $workLog)
     {
         $staff = auth()->user();
 
@@ -84,20 +125,34 @@ class WorkLogController extends Controller
         }
 
         if ($workLog->workflow_status !== 'Accepted') {
-            return back()->withErrors(['work' => 'Please accept the work first before marking it Done.']);
+            return back()->withErrors(['work' => 'Please accept the work first before Final Submit.']);
         }
 
         if ($workDate->lt($today) || ($workDate->isSameDay($today) && $now->hour >= 18)) {
             return back()->withErrors(['work' => 'The 6:00 PM deadline has passed. Status is auto-set to Absent.']);
         }
 
+        $pendingCount = $workLog->clients()->where('status', 'Pending')->count();
+
+        if ($pendingCount > 0) {
+            $request->validate([
+                'pending_reason' => 'required|string|min:3|max:1000',
+            ], [
+                'pending_reason.required' => 'Some clients are still pending. Please enter a reason before Final Submit.',
+            ]);
+        }
+
         $workLog->update([
             'workflow_status' => 'Done',
             'completed_at' => $now,
+            'submitted_at' => $now,
+            'pending_reason' => $pendingCount > 0 ? $request->pending_reason : null,
             'status' => 'Present',
         ]);
 
-        return back()->with('success', 'Work completed! Your attendance is locked as Present.');
+        return back()->with('success', $pendingCount === 0
+            ? 'All client work completed & Final Submitted! Attendance locked as Present.'
+            : 'Final Submitted with pending reason. Attendance locked as Present.');
     }
 
     public function submitWork(Request $request)
@@ -137,6 +192,7 @@ class WorkLogController extends Controller
                 'status' => 'Present',
                 'workflow_status' => 'Done',
                 'completed_at' => Carbon::now($this->tz),
+                'submitted_at' => Carbon::now($this->tz),
             ]
         );
 
@@ -180,6 +236,12 @@ class WorkLogController extends Controller
         $data = $this->buildCalendarData($selectedStaff, $request->month, $request->year);
         $data['staffList'] = $staffList;
 
+        $clientsQuery = Client::with('package')->where('status', 'Active')->orderBy('name');
+        if ($companyId !== null) {
+            $clientsQuery->where('company_id', $companyId);
+        }
+        $data['clients'] = $clientsQuery->get();
+
         return view('work.admin_calendar', $data);
     }
 
@@ -193,6 +255,9 @@ class WorkLogController extends Controller
             'work_description' => 'nullable|string|max:2000',
             'work_link' => 'nullable|string|max:500',
             'admin_remark' => 'nullable|string|max:500',
+            'client_ids' => 'nullable|array',
+            'client_ids.*' => 'exists:clients,id',
+            'client_works' => 'nullable|array',
         ]);
 
         $companyId = $this->activeCompanyId();
@@ -205,7 +270,7 @@ class WorkLogController extends Controller
         $dateStr = Carbon::parse($request->work_date, $this->tz)->format('Y-m-d');
 
         if ($request->action_mode === 'assign') {
-            StaffWorkLog::updateOrCreate(
+            $workLog = StaffWorkLog::updateOrCreate(
                 [
                     'staff_id' => $targetStaff->id,
                     'work_date' => $dateStr,
@@ -221,11 +286,24 @@ class WorkLogController extends Controller
                     'workflow_status' => 'Assigned',
                     'accepted_at' => null,
                     'completed_at' => null,
+                    'submitted_at' => null,
+                    'pending_reason' => null,
                     'is_admin_override' => false,
                 ]
             );
 
-            return back()->with('success', 'Work assigned for ' . Carbon::parse($dateStr, $this->tz)->format('d-M-Y') . '. Staff will see it on that date.');
+            $clientIds = $request->input('client_ids', []);
+            $workLog->clients()->delete();
+            foreach ($clientIds as $cid) {
+                WorkLogClient::create([
+                    'staff_work_log_id' => $workLog->id,
+                    'client_id' => $cid,
+                    'work_description' => $request->input("client_works.$cid", ''),
+                    'status' => 'Pending',
+                ]);
+            }
+
+            return back()->with('success', 'Work assigned for ' . Carbon::parse($dateStr, $this->tz)->format('d-M-Y') . ' with ' . count($clientIds) . ' client(s).');
         }
 
         $status = $request->status ?? 'Present';
@@ -282,7 +360,8 @@ class WorkLogController extends Controller
         $monthlySalary = (float) ($staff->monthly_salary ?? 0);
         $perDaySalary = $daysInMonth > 0 ? round($monthlySalary / $daysInMonth, 2) : 0;
 
-        $logs = StaffWorkLog::where('staff_id', $staff->id)
+        $logs = StaffWorkLog::with('clients.client')
+            ->where('staff_id', $staff->id)
             ->whereYear('work_date', $year)
             ->whereMonth('work_date', $month)
             ->get()

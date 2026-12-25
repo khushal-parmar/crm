@@ -51,6 +51,8 @@ Route::middleware(['auth:web', 'company.subscription'])->group(function () {
     Route::post('/my-work/submit', [WorkLogController::class, 'submitWork'])->name('work.submit');
     Route::post('/my-work/{workLog}/accept', [WorkLogController::class, 'acceptWork'])->name('work.accept');
     Route::post('/my-work/{workLog}/done', [WorkLogController::class, 'doneWork'])->name('work.done');
+    Route::post('/my-work/{workLog}/clients/{workLogClient}/toggle-done', [WorkLogController::class, 'toggleClientDone'])->name('work.clients.toggle');
+Route::post('/my-work/{workLog}/clients/{workLogClient}/upload', [WorkLogController::class, 'uploadClientWork'])->name('work.clients.upload');
 Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
     Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
     Route::put('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');

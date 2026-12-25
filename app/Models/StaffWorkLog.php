@@ -25,6 +25,8 @@ use BelongsToBranch;
         'is_admin_override',
         'branch_id',
         'company_id',
+        'pending_reason',
+        'submitted_at',
     ];
 
     protected $casts = [
@@ -32,6 +34,7 @@ use BelongsToBranch;
         'accepted_at' => 'datetime',
         'completed_at' => 'datetime',
         'is_admin_override' => 'boolean',
+        'submitted_at' => 'datetime',
     ];
 
     public function staff()
@@ -43,4 +46,8 @@ use BelongsToBranch;
     {
         return $this->belongsTo(Staff::class, 'assigned_by');
     }
+    public function clients()
+{
+    return $this->hasMany(WorkLogClient::class, 'staff_work_log_id');
+}
 }

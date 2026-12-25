@@ -9,7 +9,7 @@
             </a>
             <div>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">{{ $staff->name }} — Work &amp; Salary</h2>
-                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Click any date to assign work (even future dates) or manually override attendance</p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Click any date to assign multi-client work or manually override attendance</p>
             </div>
         </div>
 
@@ -33,7 +33,6 @@
         </form>
     </div>
 
-    <!-- Quick Salary Bar -->
     <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="text-xs text-slate-600">
             <span class="font-bold text-slate-900">{{ $staff->staff_code }}</span> &bull; {{ $staff->designation ?? $staff->role }}
@@ -51,7 +50,6 @@
         </form>
     </div>
 
-    <!-- Admin Calendar Grid -->
     <div class="bg-white rounded-2xl shadow-2xs border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
             <div class="min-w-[780px]">
@@ -67,7 +65,7 @@
 
                 <div class="grid grid-cols-7 divide-x divide-y divide-slate-100">
                     @for($empty = 0; $empty < $firstDayOfWeek; $empty++)
-                        <div class="min-h-[126px] bg-slate-50/40 p-2.5"></div>
+                        <div class="min-h-[130px] bg-slate-50/40 p-2.5"></div>
                     @endfor
 
                     @foreach($calendarDays as $day)
@@ -88,19 +86,30 @@
                                 $badgeClass = 'bg-amber-100 text-amber-800';
                             }
                             $modeDefault = ($day['log'] && $day['log']->is_admin_override) ? 'override' : 'assign';
+                            $assignedClientsPayload = $day['log']
+                                ? $day['log']->clients->map(fn($wc) => [
+                                    'client_id' => $wc->client_id,
+                                    'name' => $wc->client->name ?? '',
+                                    'work' => $wc->work_description ?? '',
+                                    'status' => $wc->status,
+                                    'file' => $wc->work_file ? asset('storage/' . $wc->work_file) : '',
+                                ])->values()
+                                : [];
                         @endphp
 
-                        <div onclick="openAdminModal(
-                                '{{ $day['date_str'] }}',
-                                '{{ $day['date']->format('d-M-Y') }}',
-                                '{{ $modeDefault }}',
-                                '{{ $day['log']->status ?? ($day['is_sunday'] ? 'Holiday' : 'Present') }}',
-                                `{{ addslashes($day['log']->work_description ?? '') }}`,
-                                `{{ addslashes($day['log']->work_link ?? '') }}`,
-                                `{{ addslashes($day['log']->admin_remark ?? '') }}`,
-                                '{{ $day['log'] ? route('work.admin.destroy', $day['log']) : '' }}'
-                             )"
-                             class="min-h-[126px] p-2.5 flex flex-col justify-between cursor-pointer transition {{ $boxBg }}">
+                        <div onclick='openAdminModal(
+                                @json($day["date_str"]),
+                                @json($day["date"]->format("d-M-Y")),
+                                @json($modeDefault),
+                                @json($day["log"]->status ?? ($day["is_sunday"] ? "Holiday" : "Present")),
+                                @json($day["log"]->work_description ?? ""),
+                                @json($day["log"]->work_link ?? ""),
+                                @json($day["log"]->admin_remark ?? ""),
+                                @json($day["log"] ? route("work.admin.destroy", $day["log"]) : ""),
+                                @json($assignedClientsPayload),
+                                @json($day["log"]->pending_reason ?? "")
+                             )'
+                             class="min-h-[130px] p-2.5 flex flex-col justify-between cursor-pointer transition {{ $boxBg }}">
                             <div class="flex items-center justify-between">
                                 <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold {{ $day['is_today'] ? 'bg-indigo-600 text-white' : 'text-slate-800' }}">
                                     {{ $day['day_num'] }}
@@ -111,6 +120,11 @@
                             </div>
 
                             <div class="my-1.5 space-y-1">
+                                @if($day['log'] && $day['log']->clients->count() > 0)
+                                    <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                                        {{ $day['log']->clients->where('status', 'Done')->count() }}/{{ $day['log']->clients->count() }} Clients Done
+                                    </span>
+                                @endif
                                 @if($day['log'] && $day['log']->work_description)
                                     <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug font-medium">
                                         {{ $day['log']->work_description }}
@@ -145,7 +159,6 @@
         </div>
     </div>
 
-    <!-- Salary Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Monthly Salary</p>
@@ -170,9 +183,8 @@
     </div>
 </div>
 
-<!-- Admin Assign / Manual Override Modal -->
-<div id="adminWorkModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+<div id="adminWorkModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden my-8">
         <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900">Manage Date ({{ $staff->name }})</h3>
@@ -186,10 +198,15 @@
             <input type="hidden" name="staff_id" value="{{ $staff->id }}">
             <input type="hidden" name="work_date" id="adminWorkDate">
 
+            <div id="pendingReasonAlert" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <strong class="block mb-0.5">Staff Pending Reason:</strong>
+                <span id="pendingReasonText"></span>
+            </div>
+
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Action Type</label>
                 <select name="action_mode" id="adminActionMode" onchange="toggleOverrideStatus()" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold bg-slate-50/60">
-                    <option value="assign">Assign Work (Staff must Accept &amp; Done before 6 PM)</option>
+                    <option value="assign">Assign Work (Staff must Accept, Done Clients &amp; Final Submit before 6 PM)</option>
                     <option value="override">Manual Override Attendance (Lock Present / Absent / Holiday)</option>
                 </select>
             </div>
@@ -204,19 +221,44 @@
                 </select>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work Description / Instructions</label>
-                <textarea name="work_description" id="adminWorkDesc" rows="3" placeholder="Write the work assigned for this date..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50"></textarea>
+            <div id="clientAssignSection" class="space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">Select Clients (One or More — work auto-fills below)</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto p-2.5 border border-slate-200 rounded-xl bg-slate-50/50">
+                    @foreach($clients as $client)
+                        <label class="flex items-start gap-2 p-2 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-indigo-400">
+                            <input
+                                type="checkbox"
+                                name="client_ids[]"
+                                value="{{ $client->id }}"
+                                data-name="{{ $client->name }}"
+                                data-work="{{ $client->package->name ?? '' }}"
+                                onchange="syncAdminClientWorks()"
+                                class="admin-client-cb mt-0.5 rounded border-slate-300 text-indigo-600">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">{{ $client->name }}</p>
+                                <p class="text-[10px] text-slate-500 truncate">{{ $client->package->name ?? 'No package' }}</p>
+                            </div>
+                        </label>
+                    @endforeach
+                </div>
+
+                <div id="adminClientWorkContainer" class="space-y-2"></div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work / Drive Link (Optional)</label>
-                <input type="text" name="work_link" id="adminWorkLink" placeholder="https://..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">General Work Description / Instructions (Optional)</label>
+                <textarea name="work_description" id="adminWorkDesc" rows="2" placeholder="Overall note for this date..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50"></textarea>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Remark (Optional)</label>
-                <input type="text" name="admin_remark" id="adminRemark" placeholder="Any note..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Work / Drive Link (Optional)</label>
+                    <input type="text" name="work_link" id="adminWorkLink" placeholder="https://..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Remark (Optional)</label>
+                    <input type="text" name="admin_remark" id="adminRemark" placeholder="Any note..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/50">
+                </div>
             </div>
 
             <div class="pt-2 flex items-center justify-between gap-2">
@@ -236,14 +278,52 @@
 </div>
 
 <script>
+let presetClientMap = {};
+
 function toggleOverrideStatus() {
     const mode = document.getElementById('adminActionMode').value;
     const box = document.getElementById('overrideStatusBox');
-    if (mode === 'override') box.classList.remove('hidden');
-    else box.classList.add('hidden');
+    const clientSec = document.getElementById('clientAssignSection');
+    if (mode === 'override') {
+        box.classList.remove('hidden');
+        clientSec.classList.add('hidden');
+    } else {
+        box.classList.add('hidden');
+        clientSec.classList.remove('hidden');
+    }
 }
 
-function openAdminModal(dateStr, dateLabel, mode, status, desc, link, remark, deleteUrl) {
+function syncAdminClientWorks() {
+    const container = document.getElementById('adminClientWorkContainer');
+    const existing = {};
+    container.querySelectorAll('textarea').forEach(el => {
+        existing[el.dataset.clientId] = el.value;
+    });
+
+    container.innerHTML = '';
+
+    document.querySelectorAll('.admin-client-cb:checked').forEach(cb => {
+        const cid = cb.value;
+        const name = cb.dataset.name;
+        const preset = presetClientMap[cid] || {};
+        const workVal = existing[cid] !== undefined ? existing[cid] : (preset.work || cb.dataset.work || '');
+        const fileLink = preset.file ? `<a href="${preset.file}" target="_blank" class="text-[11px] font-bold text-indigo-600 hover:underline">View Uploaded File</a>` : '';
+        const statusBadge = preset.status ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${preset.status === 'Done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${preset.status}</span>` : '';
+
+        const div = document.createElement('div');
+        div.className = 'p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-1.5';
+        div.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-indigo-900">${name} ${statusBadge}</span>
+                ${fileLink}
+            </div>
+            <textarea name="client_works[${cid}]" data-client-id="${cid}" rows="2" placeholder="Work details for ${name}" class="w-full px-2.5 py-1.5 border border-slate-200 bg-white rounded-lg text-xs">${workVal}</textarea>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function openAdminModal(dateStr, dateLabel, mode, status, desc, link, remark, deleteUrl, assignedClients, pendingReason) {
     document.getElementById('adminWorkDate').value = dateStr;
     document.getElementById('adminDateLabel').innerText = dateLabel;
     document.getElementById('adminActionMode').value = mode || 'assign';
@@ -251,6 +331,25 @@ function openAdminModal(dateStr, dateLabel, mode, status, desc, link, remark, de
     document.getElementById('adminWorkDesc').value = desc || '';
     document.getElementById('adminWorkLink').value = link || '';
     document.getElementById('adminRemark').value = remark || '';
+
+    const prBox = document.getElementById('pendingReasonAlert');
+    if (pendingReason) {
+        document.getElementById('pendingReasonText').innerText = pendingReason;
+        prBox.classList.remove('hidden');
+    } else {
+        prBox.classList.add('hidden');
+    }
+
+    presetClientMap = {};
+    (assignedClients || []).forEach(item => {
+        presetClientMap[String(item.client_id)] = item;
+    });
+
+    document.querySelectorAll('.admin-client-cb').forEach(cb => {
+        cb.checked = !!presetClientMap[cb.value];
+    });
+
+    syncAdminClientWorks();
     toggleOverrideStatus();
 
     const delWrap = document.getElementById('adminDeleteWrapper');
@@ -276,3 +375,4 @@ function deleteWorkEntry(url) {
 }
 </script>
 @endsection
+ 

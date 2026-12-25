@@ -5,7 +5,7 @@
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">My Work &amp; Attendance Calendar</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Accept assigned work to mark Present &bull; Click Done before 6:00 PM to keep Present</p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Accept assigned work &bull; Upload &amp; mark each client Done &bull; Final Submit before 6:00 PM</p>
         </div>
 
         <form method="GET" action="{{ route('work.staff') }}" class="flex flex-wrap items-center gap-2.5">
@@ -31,7 +31,7 @@
                 <div class="grid grid-cols-7 bg-slate-50/90 border-b border-slate-200/80 text-center text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                     <div class="py-3 text-indigo-600">Sun (Holiday)</div>
                     <div class="py-3">Mon</div>
-                    <div class="py-3">Tue</div> 
+                    <div class="py-3">Tue</div>
                     <div class="py-3">Wed</div>
                     <div class="py-3">Thu</div>
                     <div class="py-3">Fri</div>
@@ -64,23 +64,9 @@
                             } elseif ($day['status'] === 'Pending Today') {
                                 $boxBg = 'bg-amber-50/40 ring-2 ring-inset ring-indigo-500/35';
                                 $badgeClass = 'bg-amber-100 text-amber-800';
-                               }
-
-                            $detailPayload = null;
-                            if (!$isFuture && $log) {
-                                $detailPayload = [
-                                    'date' => $day['date']->format('d-M-Y (l)'),
-                                    'status' => $day['status'],
-                                    'workflow_status' => $log->workflow_status ?? '',
-                                    'description' => $log->work_description ?? '',
-                                    'link' => $log->work_link ?? '',
-                                    'remark' => $log->admin_remark ?? '',
-                                    'can_accept' => (!$log->is_admin_override && $isToday && $before6PM && $log->workflow_status === 'Assigned'),
-                                    'can_done' => (!$log->is_admin_override && $isToday && $before6PM && $log->workflow_status === 'Accepted'),
-                                    'accept_url' => route('work.accept', $log),
-                                    'done_url' => route('work.done', $log),
-                                ];
                             }
+
+                            $canManage = (!$isFuture && $log && !$log->is_admin_override && $isToday && $before6PM && $log->workflow_status === 'Accepted');
                         @endphp
 
                         <div class="min-h-[140px] p-2.5 flex flex-col justify-between {{ $boxBg }} {{ $isFuture ? 'opacity-65' : '' }}">
@@ -96,14 +82,21 @@
                             <div class="my-1.5 space-y-1.5">
                                 @if($isFuture)
                                     <p class="text-[11px] text-slate-400">Upcoming</p>
-                                @elseif($log && ($log->work_description || $log->work_link || $log->admin_remark))
-                                    <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug font-medium">
-                                        {{ $log->work_description ?: 'View assigned work details' }}
-                                    </p>
+                                @elseif($log)
+                                    @if($log->clients->count() > 0)
+                                        <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                                            {{ $log->clients->where('status', 'Done')->count() }}/{{ $log->clients->count() }} Done
+                                        </span>
+                                    @endif
+                                    @if($log->work_description)
+                                        <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug font-medium">
+                                            {{ $log->work_description }}
+                                        </p>
+                                    @endif
                                     <button type="button"
-                                        onclick='openWorkDetailModal(@json($detailPayload))'
+                                        onclick="document.getElementById('detailModal-{{ $log->id }}').classList.remove('hidden')"
                                         class="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline block">
-                                        View Full Work &rarr;
+                                        View / Manage Work &rarr;
                                     </button>
                                 @elseif($day['is_sunday'])
                                     <p class="text-[11px] text-indigo-500 font-medium">Sunday Paid Off</p>
@@ -120,12 +113,9 @@
                                             </button>
                                         </form>
                                     @elseif($log->workflow_status === 'Accepted')
-                                        <form method="POST" action="{{ route('work.done', $log) }}">
-                                            @csrf
-                                            <button type="submit" class="w-full py-1 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition">
-                                                Mark Done (before 6 PM)
-                                            </button>
-                                        </form>
+                                        <button type="button" onclick="document.getElementById('detailModal-{{ $log->id }}').classList.remove('hidden')" class="w-full py-1 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition">
+                                            Open Checklist
+                                        </button>
                                     @endif
                                 @endif
                             </div>
@@ -141,6 +131,118 @@
                                 @endif
                             </div>
                         </div>
+
+                        @if(!$isFuture && $log)
+                            @php
+                                $pendingCount = $log->clients->where('status', 'Pending')->count();
+                            @endphp
+                            <div id="detailModal-{{ $log->id }}" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+                                <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden my-8">
+                                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                                        <div>
+                                            <h3 class="text-base font-extrabold text-slate-900">Work Details &amp; Client Checklist</h3>
+                                            <p class="text-xs text-indigo-600 font-semibold mt-0.5">{{ $day['date']->format('d-M-Y (l)') }} &bull; {{ $day['status'] }} ({{ $log->workflow_status }})</p>
+                                        </div>
+                                        <button type="button" onclick="document.getElementById('detailModal-{{ $log->id }}').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">&times;</button>
+                                    </div>
+
+                                    <div class="p-5 space-y-4">
+                                        @if($log->work_description)
+                                            <div>
+                                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">General Note</span>
+                                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-800 whitespace-pre-line">{{ $log->work_description }}</div>
+                                            </div>
+                                        @endif
+
+                                        @if($log->clients->count() > 0)
+                                            <div class="space-y-2.5">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assigned Clients ({{ $log->clients->where('status', 'Done')->count() }}/{{ $log->clients->count() }} Done)</span>
+                                                </div>
+
+                                                @foreach($log->clients as $wc)
+                                                    <div class="p-3.5 rounded-xl border {{ $wc->status === 'Done' ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-slate-200' }} space-y-2">
+                                                        <div class="flex items-start justify-between gap-2">
+                                                            <div class="min-w-0">
+                                                                <p class="text-sm font-extrabold text-slate-900">{{ $wc->client->name ?? 'Client' }}</p>
+                                                                <p class="text-xs text-slate-600 mt-0.5">{{ $wc->work_description ?: 'No details provided.' }}</p>
+                                                            </div>
+                                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $wc->status === 'Done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
+                                                                {{ $wc->status }}
+                                                            </span>
+                                                        </div>
+
+                                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                                            <div class="flex items-center gap-2 flex-wrap">
+                                                                @if($wc->work_file)
+                                                                    <a href="{{ asset('storage/' . $wc->work_file) }}" target="_blank" class="text-xs font-bold text-indigo-600 hover:underline">
+                                                                        View File
+                                                                    </a>
+                                                                @endif
+
+                                                                @if($canManage)
+                                                                    <form method="POST" action="{{ route('work.clients.upload', [$log, $wc]) }}" enctype="multipart/form-data" class="flex items-center gap-1.5">
+                                                                        @csrf
+                                                                        <input type="file" name="work_file" required class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700">
+                                                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold">Upload</button>
+                                                                    </form>
+                                                                @endif
+                                                            </div>
+
+                                                            @if($canManage)
+                                                                <form method="POST" action="{{ route('work.clients.toggle', [$log, $wc]) }}">
+                                                                    @csrf
+                                                                    <button type="submit" class="px-3 py-1 rounded-lg text-[11px] font-bold transition {{ $wc->status === 'Done' ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : 'bg-emerald-600 text-white hover:bg-emerald-700' }}">
+                                                                        {{ $wc->status === 'Done' ? 'Mark Pending' : 'Mark Done' }}
+                                                                    </button>
+                                                                </form>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+
+                                        @if($log->work_link)
+                                            <div>
+                                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Reference Link</span>
+                                                <a href="{{ $log->work_link }}" target="_blank" class="text-xs font-semibold text-indigo-600 hover:underline break-all">{{ $log->work_link }}</a>
+                                            </div>
+                                        @endif
+
+                                        @if($log->admin_remark)
+                                            <p class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900"><strong>Admin Remark:</strong> {{ $log->admin_remark }}</p>
+                                        @endif
+
+                                        @if($log->pending_reason)
+                                            <p class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900"><strong>Pending Reason:</strong> {{ $log->pending_reason }}</p>
+                                        @endif
+
+                                        @if($canManage)
+                                            <form method="POST" action="{{ route('work.done', $log) }}" class="pt-3 border-t border-slate-100 space-y-3">
+                                                @csrf
+                                                @if($pendingCount > 0)
+                                                    <div>
+                                                        <label class="block text-xs font-bold text-rose-700 mb-1">
+                                                            Reason for {{ $pendingCount }} Pending Client(s) <span class="text-rose-500">*</span>
+                                                        </label>
+                                                        <textarea name="pending_reason" rows="2" required placeholder="Type reason why remaining client work is not done..." class="w-full px-3 py-2 border border-rose-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/20"></textarea>
+                                                    </div>
+                                                @endif
+                                                <div class="flex items-center justify-end gap-2">
+                                                    <button type="button" onclick="document.getElementById('detailModal-{{ $log->id }}').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Close</button>
+                                                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Final Submit</button>
+                                                </div>
+                                            </form>
+                                        @else
+                                            <div class="flex justify-end pt-2 border-t border-slate-100">
+                                                <button type="button" onclick="document.getElementById('detailModal-{{ $log->id }}').classList.add('hidden')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Close</button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     @endforeach
                 </div>
             </div>
@@ -171,52 +273,6 @@
     </div>
 </div>
 
-<!-- Full Work Details Modal -->
-<div id="workDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-            <div>
-                <h3 class="text-base font-extrabold text-slate-900">Assigned Work Details</h3>
-                <p id="wdDate" class="text-xs text-indigo-600 font-semibold mt-0.5"></p>
-            </div>
-            <button type="button" onclick="closeWorkDetailModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">&times;</button>
-        </div>
-
-        <div class="p-5 space-y-4">
-            <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Work Description</span>
-                <div id="wdDesc" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-800 whitespace-pre-line leading-relaxed min-h-[70px]"></div>
-            </div>
-
-            <div id="wdLinkWrap" class="hidden">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Reference / Drive Link</span>
-                <a id="wdLink" href="#" target="_blank" class="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:underline break-all">
-                    Open Link &rarr;
-                </a>
-            </div>
-
-            <div id="wdRemarkWrap" class="hidden">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Admin Remark</span>
-                <p id="wdRemark" class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs sm:text-sm text-amber-900"></p>
-            </div>
-
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                <div id="wdStatusWrap" class="text-xs font-bold text-slate-600"></div>
-                <div class="flex items-center gap-2">
-                    <form id="wdActionForm" method="POST" class="hidden">
-                        @csrf
-                        <button id="wdActionBtn" type="submit" class="px-4 py-2 rounded-xl text-white text-xs font-bold transition"></button>
-                    </form>
-                    <button type="button" onclick="closeWorkDetailModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                        Close
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Optional Self-Log Modal -->
 <div id="selfWorkModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
@@ -243,54 +299,6 @@
 </div>
 
 <script>
-function openWorkDetailModal(data) {
-    document.getElementById('wdDate').innerText = data.date || '';
-    document.getElementById('wdDesc').innerText = data.description || 'No description provided.';
-
-    const linkWrap = document.getElementById('wdLinkWrap');
-    const linkEl = document.getElementById('wdLink');
-    if (data.link) {
-        linkEl.href = data.link;
-        linkEl.innerText = data.link;
-        linkWrap.classList.remove('hidden');
-    } else {
-        linkWrap.classList.add('hidden');
-    }
-
-    const remarkWrap = document.getElementById('wdRemarkWrap');
-    const remarkEl = document.getElementById('wdRemark');
-    if (data.remark) {
-        remarkEl.innerText = data.remark;
-        remarkWrap.classList.remove('hidden');
-    } else {
-        remarkWrap.classList.add('hidden');
-    }
-
-    document.getElementById('wdStatusWrap').innerText = 'Status: ' + (data.status || '') + (data.workflow_status ? ' (' + data.workflow_status + ')' : '');
-
-    const actionForm = document.getElementById('wdActionForm');
-    const actionBtn = document.getElementById('wdActionBtn');
-    if (data.can_accept) {
-        actionForm.action = data.accept_url;
-        actionBtn.innerText = 'Accept Work';
-        actionBtn.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition';
-        actionForm.classList.remove('hidden');
-    } else if (data.can_done) {
-        actionForm.action = data.done_url;
-        actionBtn.innerText = 'Mark Done (before 6 PM)';
-        actionBtn.className = 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition';
-        actionForm.classList.remove('hidden');
-    } else {
-        actionForm.classList.add('hidden');
-    }
-
-    document.getElementById('workDetailModal').classList.remove('hidden');
-}
-
-function closeWorkDetailModal() {
-    document.getElementById('workDetailModal').classList.add('hidden');
-}
-
 function openSelfWorkModal(dateStr, dateLabel) {
     document.getElementById('selfWorkDate').value = dateStr;
     document.getElementById('selfDateLabel').innerText = dateLabel;
@@ -298,3 +306,4 @@ function openSelfWorkModal(dateStr, dateLabel) {
 }
 </script>
 @endsection
+ 
